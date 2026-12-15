@@ -1,0 +1,50 @@
+---
+- name: Configure customizable Nginx site
+  hosts: webservers
+  become: true
+  vars:
+    app_name: "Renamed Site"
+    root_dir: "/var/www/mysite"
+    nginx_port: 9090
+
+  tasks:
+    - name: Ensure site root directory exists
+      ansible.builtin.file:
+        path: "{{ root_dir }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Deploy HTML page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Deploy Nginx site configuration
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: "/etc/nginx/sites-available/{{ app_name | lower | replace(' ', '-') }}.conf"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable site configuration
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ app_name | lower | replace(' ', '-') }}.conf"
+        dest: "/etc/nginx/sites-enabled/{{ app_name | lower | replace(' ', '-') }}.conf"
+        state: link
+
+    - name: Remove default site to avoid port conflict
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
